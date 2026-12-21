@@ -176,6 +176,20 @@ test.describe('admin card create', () => {
     await pasteImage(page, pngBase64, `${cardId}.png`)
     await expect(page.getByText(/800 × 800 px/)).toBeVisible({ timeout: 15_000 })
     await expect(page.getByTestId('admin-art-source-confirm')).toBeEnabled()
+
+    // 5b. The staged art is only a thumbnail in the dialog, so hovering it opens the same enlarged preview the
+    //     catalogue tiles use - that is where a card's printed description is actually readable.
+    const stagedPreview = page.getByTestId('admin-art-source-preview')
+    await stagedPreview.hover()
+    const enlargedArt = page.getByTestId('card-art-hover-preview')
+    await expect(enlargedArt).toBeVisible({ timeout: 5_000 })
+    const enlargedArtImageBox = await enlargedArt.locator('img').boundingBox()
+    const stagedPreviewBox = await stagedPreview.boundingBox()
+    expect(
+      enlargedArtImageBox?.width ?? 0,
+      'the hover preview should draw the art larger than the thumbnail it was opened from',
+    ).toBeGreaterThan(stagedPreviewBox?.width ?? 0)
+
     await page.getByTestId('admin-art-source-confirm').click()
 
     await expect(page.getByText(/Image uploaded/)).toBeVisible({ timeout: 20_000 })

@@ -1,3 +1,5 @@
+export * from '@/components/ui/cards/CardArtHoverPreviewOverlay'
+export * from '@/components/ui/cards/useCardArtHoverPreview'
 export * from '@/components/ui/cards/CardBack'
 export * from '@/components/ui/cards/CardImage'
 export * from '@/components/ui/cards/CardListOverlay'
