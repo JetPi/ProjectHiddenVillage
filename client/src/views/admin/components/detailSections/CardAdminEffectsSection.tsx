@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import type { DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, X } from 'lucide-react'
+import { Check, Copy, X } from 'lucide-react'
 import { twMerge } from 'tailwind-merge'
 import { translateKey } from '@/i18n'
 import { AppButton } from '@/components/ui'
@@ -69,8 +69,15 @@ export function CardAdminEffectsSection({
   onImportEffects,
   canExportEffects,
   canImportEffects,
+  onExportEffectAt,
 }: ICardAdminEffectsSectionProps) {
   const { t } = useTranslation()
+  const effectDisplayLabel = (effectId: string, effectIndex: number) => {
+    const normalized = effectId.trim()
+    return normalized.length > 0
+      ? normalized
+      : translateKey(t, 'admin.detail.sections.effectPlaceholder', { number: effectIndex + 1 })
+  }
   const publishedTargetSlotNames = Array.from(
     new Set(
       parsedEffects
@@ -318,6 +325,20 @@ export function CardAdminEffectsSection({
               <div className="ml-auto flex items-center gap-1">
                 <button
                   type="button"
+                  data-testid="effect-export"
+                  onClick={() => onExportEffectAt(effectIndex)}
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-[var(--border-subtle)] text-[var(--text-secondary)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)]"
+                  aria-label={t('admin.transfer.effect.exportFor', {
+                    id: effectDisplayLabel(effect.id, effectIndex),
+                  })}
+                  title={t('admin.transfer.effect.exportFor', {
+                    id: effectDisplayLabel(effect.id, effectIndex),
+                  })}
+                >
+                  <Copy size={12} strokeWidth={2.5} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
                   onClick={() => toggleEffectCollapsedAt(effectIndex)}
                   className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-[var(--border-subtle)] text-[var(--text-secondary)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)]"
                   aria-label={collapsedEffects.has(effectIndex) ? t('admin.detail.sections.expandEffect') : t('admin.detail.sections.collapseEffect')}
@@ -331,7 +352,7 @@ export function CardAdminEffectsSection({
                     handleEffectDragStart(
                       event,
                       effectIndex,
-                      `${effect.id.trim().length > 0 ? effect.id.trim() : translateKey(t, 'admin.detail.sections.effectPlaceholder', { number: effectIndex + 1 })}${effect.runtimeEffectType ? ` · ${effect.runtimeEffectType}` : ''}`,
+                      `${effectDisplayLabel(effect.id, effectIndex)}${effect.runtimeEffectType ? ` · ${effect.runtimeEffectType}` : ''}`,
                     )}
                   className="inline-flex h-6 w-6 shrink-0 cursor-grab items-center justify-center rounded-md border border-[var(--border-subtle)] text-[var(--text-secondary)] active:cursor-grabbing"
                   aria-hidden="true"

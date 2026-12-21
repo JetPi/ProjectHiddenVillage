@@ -13,6 +13,15 @@ export const CARD_EFFECTS_EXPORT_KIND = 'phv.card-effects'
 /** Bump only when the payload shape changes incompatibly; newer payloads are refused. */
 export const CARD_EFFECTS_EXPORT_VERSION = 1
 
+/**
+ * Envelope marker for a one-effect payload. Kept distinct from the card kind so each import dialog can
+ * name the mistake when the author pastes the other one.
+ */
+export const CARD_EFFECT_EXPORT_KIND = 'phv.card-effect'
+
+/** Bump only when the payload shape changes incompatibly; newer payloads are refused. */
+export const CARD_EFFECT_EXPORT_VERSION = 1
+
 export type ICardEffectsTransferSource = {
   id: string | null
   displayName: string | null
@@ -30,7 +39,46 @@ export type ICardEffectsImportFailure = {
   message: string
 }
 
-export type ICardEffectsImportResult = ICardEffectsImportSuccess | ICardEffectsImportFailure
+/** Where a single imported effect lands on the destination card, and what it may link to once there. */
+export type ICardEffectImportPlacement =
+  | {
+    mode: 'append'
+    /** Effect ids already on the destination card, which decide whether a branch pointer still resolves. */
+    existingEffectIds: readonly string[]
+  }
+  | {
+    mode: 'replace'
+    /** Effect ids already on the destination card, including the slot being replaced. */
+    existingEffectIds: readonly string[]
+    /** The slot's identity and links, kept so other effects on the card keep pointing at it. */
+    replaceTarget: {
+      id: string
+      onSuccessEffectId: string | null
+      onFailureEffectId: string | null
+    }
+  }
+
+/** Everything placement changed, so the dialog can state it instead of silently mangling the payload. */
+export type ICardEffectImportNotes = {
+  /** Payload id that was re-keyed because the destination card already uses it. */
+  rekeyedFrom: string | null
+  /** Payload branch pointers dropped because the destination card has no effect with that id. */
+  droppedBranchTargets: string[]
+  /** Replace mode: the slot keeps its own links, so any payload links were discarded. */
+  keptSlotLinks: boolean
+}
+
+export type ICardEffectImportSuccess = {
+  ok: true
+  effect: ICardCatalogEffectRequest
+  sourceCard: ICardEffectsTransferSource | null
+  notes: ICardEffectImportNotes
+}
+
+export type ICardEffectImportFailure = {
+  ok: false
+  message: string
+}
 
 type IJsonRecord = Record<string, unknown>
 
@@ -375,7 +423,137 @@ function effectShapeMessage(index: number, id: string, path: string): string {
     : i18n.t('admin.transfer.errors.effectShape', { index: index + 1, path })
 }
 
-export function parseEffectsImportPayload(rawPayload: string): ICardEffectsImportResult {
+/** A bare object only counts as an effect when it carries at least one key the editor owns. */
+function looksLikeEffect(candidate: IJsonRecord): boolean {
+  const knownKeys = new Set([
+    ...Object.keys(createDefaultEffect() as unknown as IJsonRecord),
+    ...Object.keys(OPTIONAL_EFFECT_FIELD_TYPES),
+  ])
+
+  return Object.keys(candidate).some((key) => knownKeys.has(key))
+}
+
+type ITransferPayloadShape =
+  | {
+    ok: true
+    kind: 'card'
+    rawEffects: unknown[]
+    conditions: string[]
+    rawSourceCard: unknown
+  }
+  | {
+    ok: true
+    kind: 'effect'
+    rawEffect: unknown
+    rawSourceCard: unknown
+  }
+  | ICardEffectsImportFailure
+
+/**
+ * The payload itself says what it is: a card export (replaces every condition and effect) or one effect
+ * (which the author then places inside the dialog). Resolving the shape here keeps one paste field.
+ */
+function resolveTransferPayloadShape(parsed: unknown): ITransferPayloadShape {
+  if (Array.isArray(parsed)) {
+    if (parsed.length === 0) {
+      return fail(i18n.t('admin.transfer.errors.noContent'))
+    }
+
+    if (parsed.length === 1) {
+      return { ok: true, kind: 'effect', rawEffect: parsed[0], rawSourceCard: undefined }
+    }
+
+    return {
+      ok: true,
+      kind: 'card',
+      rawEffects: parsed,
+      conditions: [],
+      rawSourceCard: undefined,
+    }
+  }
+
+  if (!isJsonRecord(parsed)) {
+    return shapeFailure()
+  }
+
+  const kind = 'kind' in parsed ? parsed.kind : undefined
+  if (kind !== undefined && kind !== CARD_EFFECT_EXPORT_KIND && kind !== CARD_EFFECTS_EXPORT_KIND) {
+    return fail(i18n.t('admin.transfer.errors.kind'))
+  }
+
+  if ('version' in parsed && parsed.version !== undefined) {
+    if (typeof parsed.version !== 'number' || !Number.isFinite(parsed.version)) {
+      return shapeFailure()
+    }
+
+    const maxVersion = kind === CARD_EFFECT_EXPORT_KIND
+      ? CARD_EFFECT_EXPORT_VERSION
+      : CARD_EFFECTS_EXPORT_VERSION
+
+    if (parsed.version > maxVersion) {
+      return fail(i18n.t('admin.transfer.errors.newerVersion'))
+    }
+  }
+
+  const rawSourceCard = 'sourceCard' in parsed ? parsed.sourceCard : undefined
+
+  if (kind === CARD_EFFECT_EXPORT_KIND) {
+    if (!('effect' in parsed)) {
+      return fail(i18n.t('admin.transfer.errors.noEffect'))
+    }
+
+    return { ok: true, kind: 'effect', rawEffect: parsed.effect, rawSourceCard }
+  }
+
+  const isCardShape = kind === CARD_EFFECTS_EXPORT_KIND || 'effects' in parsed || 'conditions' in parsed
+
+  if (isCardShape) {
+    const rawEffects = 'effects' in parsed ? parsed.effects : undefined
+
+    if (!Array.isArray(rawEffects)) {
+      return shapeFailure()
+    }
+
+    const conditions = readConditions(
+      'conditions' in parsed ? parsed.conditions : undefined,
+      shapeFailure,
+    )
+
+    if (!Array.isArray(conditions)) {
+      return conditions
+    }
+
+    return { ok: true, kind: 'card', rawEffects, conditions, rawSourceCard }
+  }
+
+  if (!looksLikeEffect(parsed)) {
+    return shapeFailure()
+  }
+
+  return { ok: true, kind: 'effect', rawEffect: parsed, rawSourceCard }
+}
+
+export type ICardEffectsTransferResult =
+  | {
+    ok: true
+    kind: 'card'
+    conditions: string[]
+    effects: ICardCatalogEffectRequest[]
+    sourceCard: ICardEffectsTransferSource | null
+  }
+  | {
+    ok: true
+    kind: 'effect'
+    effect: ICardCatalogEffectRequest
+    sourceCard: ICardEffectsTransferSource | null
+  }
+  | ICardEffectsImportFailure
+
+/**
+ * One parser for both flows. A card export is validated end to end here; a single effect is only
+ * normalized, because it is valid once the author has chosen where on the card it lands.
+ */
+export function parseEffectsTransferPayload(rawPayload: string): ICardEffectsTransferResult {
   const trimmed = rawPayload.trim()
 
   if (trimmed.length === 0) {
@@ -390,49 +568,28 @@ export function parseEffectsImportPayload(rawPayload: string): ICardEffectsImpor
     return fail(i18n.t('admin.transfer.errors.invalidJson'))
   }
 
-  let rawEffects: unknown
-  let rawConditions: unknown
-  let rawSourceCard: unknown
-  let version: number | null = null
+  const shape = resolveTransferPayloadShape(parsed)
+  if (!shape.ok) {
+    return shape
+  }
 
-  if (Array.isArray(parsed)) {
-    rawEffects = parsed
-  } else if (isJsonRecord(parsed)) {
-    if ('kind' in parsed && parsed.kind !== CARD_EFFECTS_EXPORT_KIND) {
-      return fail(i18n.t('admin.transfer.errors.kind'))
+  if (shape.kind === 'effect') {
+    const normalized = normalizeImportedEffect(shape.rawEffect)
+    if (!normalized.ok) {
+      return normalized
     }
 
-    if ('version' in parsed && parsed.version !== undefined) {
-      if (typeof parsed.version !== 'number' || !Number.isFinite(parsed.version)) {
-        return shapeFailure()
-      }
-
-      version = parsed.version
+    return {
+      ok: true,
+      kind: 'effect',
+      effect: normalized.effect,
+      sourceCard: readSourceCard(shape.rawSourceCard),
     }
-
-    rawEffects = parsed.effects
-    rawConditions = parsed.conditions
-    rawSourceCard = parsed.sourceCard
-  } else {
-    return shapeFailure()
-  }
-
-  if (version !== null && version > CARD_EFFECTS_EXPORT_VERSION) {
-    return fail(i18n.t('admin.transfer.errors.newerVersion'))
-  }
-
-  if (!Array.isArray(rawEffects)) {
-    return shapeFailure()
-  }
-
-  const conditions = readConditions(rawConditions, shapeFailure)
-  if (!Array.isArray(conditions)) {
-    return conditions
   }
 
   const effects: ICardCatalogEffectRequest[] = []
 
-  for (const [index, candidate] of rawEffects.entries()) {
+  for (const [index, candidate] of shape.rawEffects.entries()) {
     if (!isJsonRecord(candidate)) {
       return fail(effectShapeMessage(index, '', 'the effect entry'))
     }
@@ -458,13 +615,13 @@ export function parseEffectsImportPayload(rawPayload: string): ICardEffectsImpor
     effects.push(normalizeEffectForEditor(merged))
   }
 
-  if (effects.length === 0 && conditions.length === 0) {
+  if (effects.length === 0 && shape.conditions.length === 0) {
     return fail(i18n.t('admin.transfer.errors.noContent'))
   }
 
   const validation = parseEditorPayload({
     ...EMPTY_DRAFT,
-    conditions,
+    conditions: shape.conditions,
     effects,
   })
 
@@ -486,8 +643,180 @@ export function parseEffectsImportPayload(rawPayload: string): ICardEffectsImpor
 
   return {
     ok: true,
+    kind: 'card',
     conditions: validation.payload.conditions,
     effects,
-    sourceCard: readSourceCard(rawSourceCard),
+    sourceCard: readSourceCard(shape.rawSourceCard),
+  }
+}
+
+export function buildEffectExport(input: {
+  effect: ICardCatalogEffectRequest
+  source: { cardId?: string | null; displayName?: string | null }
+}): string {
+  return JSON.stringify(
+    {
+      kind: CARD_EFFECT_EXPORT_KIND,
+      version: CARD_EFFECT_EXPORT_VERSION,
+      exportedAt: new Date().toISOString(),
+      sourceCard: {
+        id: input.source.cardId?.trim() || null,
+        displayName: input.source.displayName?.trim() || null,
+      },
+      effect: input.effect,
+    },
+    null,
+    2,
+  )
+}
+
+/** Suffixes `-2`, `-3`, ... until the id is free, so an appended import never duplicates an existing one. */
+function uniqueEffectId(desiredId: string, takenIds: ReadonlySet<string>): string {
+  const base = desiredId.trim()
+
+  if (base.length === 0 || !takenIds.has(base)) {
+    return base
+  }
+
+  let suffix = 2
+  while (takenIds.has(`${base}-${suffix}`)) {
+    suffix += 1
+  }
+
+  return `${base}-${suffix}`
+}
+
+function normalizeEffectIdSet(ids: readonly string[]): Set<string> {
+  return new Set(
+    ids
+      .map((id) => id.trim())
+      .filter((id) => id.length > 0),
+  )
+}
+
+/**
+ * Decides what the imported effect looks like once it is in the destination draft: its id and its branch
+ * pointers, both of which are card-local and would otherwise point at effects the card does not have.
+ */
+export function placeImportedEffect(
+  effect: ICardCatalogEffectRequest,
+  placement: ICardEffectImportPlacement,
+): { effect: ICardCatalogEffectRequest; notes: ICardEffectImportNotes } {
+  const payloadId = effect.id.trim()
+  const payloadBranchTargets = [effect.onSuccessEffectId, effect.onFailureEffectId]
+    .map((target) => target?.trim() ?? '')
+    .filter((target) => target.length > 0)
+
+  if (placement.mode === 'replace') {
+    const slotId = placement.replaceTarget.id.trim()
+    const finalId = slotId.length > 0
+      ? slotId
+      : uniqueEffectId(payloadId, normalizeEffectIdSet(placement.existingEffectIds))
+
+    return {
+      effect: {
+        ...effect,
+        id: finalId,
+        onSuccessEffectId: placement.replaceTarget.onSuccessEffectId,
+        onFailureEffectId: placement.replaceTarget.onFailureEffectId,
+      },
+      notes: {
+        rekeyedFrom: payloadId.length > 0 && payloadId !== finalId ? payloadId : null,
+        droppedBranchTargets: payloadBranchTargets,
+        keptSlotLinks: true,
+      },
+    }
+  }
+
+  const takenIds = normalizeEffectIdSet(placement.existingEffectIds)
+  const finalId = uniqueEffectId(payloadId, takenIds)
+  const droppedBranchTargets: string[] = []
+
+  const resolveBranchTarget = (target: string | null | undefined): string | null => {
+    const normalizedTarget = target?.trim() ?? ''
+
+    if (normalizedTarget.length === 0) {
+      return null
+    }
+
+    if (normalizedTarget === finalId || !takenIds.has(normalizedTarget)) {
+      droppedBranchTargets.push(normalizedTarget)
+      return null
+    }
+
+    return normalizedTarget
+  }
+
+  return {
+    effect: {
+      ...effect,
+      id: finalId,
+      onSuccessEffectId: resolveBranchTarget(effect.onSuccessEffectId),
+      onFailureEffectId: resolveBranchTarget(effect.onFailureEffectId),
+    },
+    notes: {
+      rekeyedFrom: payloadId.length > 0 && payloadId !== finalId ? payloadId : null,
+      droppedBranchTargets,
+      keptSlotLinks: false,
+    },
+  }
+}
+
+/** Normalizes one pasted effect exactly like a server-returned one; placement and validation come later. */
+function normalizeImportedEffect(
+  raw: unknown,
+): { ok: true; effect: ICardCatalogEffectRequest } | ICardEffectsImportFailure {
+  if (!isJsonRecord(raw)) {
+    return shapeFailure()
+  }
+
+  let merged: ICardCatalogEffectRequest
+
+  try {
+    merged = mergeEffectWithDefaults(raw)
+  } catch (error) {
+    const path = error instanceof EffectFieldError ? error.message : 'the effect entry'
+    return fail(effectShapeMessage(0, typeof raw.id === 'string' ? raw.id : '', path))
+  }
+
+  const shapeIssue = findEffectShapeIssue(merged)
+  if (shapeIssue) {
+    return fail(effectShapeMessage(0, merged.id, shapeIssue))
+  }
+
+  return { ok: true, effect: normalizeEffectForEditor(merged) }
+}
+
+/**
+ * Places a parsed effect on the destination card and validates it there. Placement runs before validation,
+ * so the validated effect is exactly the one the dialog promises to drop into the draft.
+ */
+export function placeAndValidateImportedEffect(
+  effect: ICardCatalogEffectRequest,
+  placement: ICardEffectImportPlacement,
+): { ok: true; effect: ICardCatalogEffectRequest; notes: ICardEffectImportNotes } | ICardEffectsImportFailure {
+  const placementResult = placeImportedEffect(effect, placement)
+  const placedEffect = placementResult.effect
+
+  const validation = parseEditorPayload(
+    { ...EMPTY_DRAFT, conditions: [], effects: [placedEffect] },
+    { externalEffectIds: placement.existingEffectIds },
+  )
+
+  if (!validation.payload) {
+    const messages = [
+      validation.errors.effects,
+      ...(validation.errors.effectBranches[0] ?? []),
+    ].filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0)
+
+    return fail(messages.length > 0
+      ? messages.join(' ')
+      : i18n.t('admin.transfer.errors.validation'))
+  }
+
+  return {
+    ok: true,
+    effect: placedEffect,
+    notes: placementResult.notes,
   }
 }

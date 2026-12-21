@@ -6,11 +6,14 @@ import { fetchCardCatalogEffectConditionKeywords } from '@/services/api/cardCata
 import { CardAdminSelectedCardSummary } from './CardAdminSelectedCardSummary'
 import { CardAdminEffectsImportDialog } from './CardAdminEffectsImportDialog'
 import { CardAdminConditionsSection, CardAdminEffectsSection } from '@/views/admin/components/detailSections'
-import { buildEffectsExport } from '@/views/admin/model/cardAdminEffectTransfer'
+import { buildEffectExport, buildEffectsExport } from '@/views/admin/model/cardAdminEffectTransfer'
 import { copyTextToClipboard, createDefaultEffect, normalizeEffectId } from '@/views/admin/utils'
 import { CARD_CONDITION_OPTIONS_FALLBACK } from '@/views/admin/constants'
 import type { ICardAdminEffectEditorBodyProps } from '@/views/admin/types/cardAdminDetailTypes'
-import type { ICardEffectsImportSuccess } from '@/views/admin/model/cardAdminEffectTransfer'
+import type {
+  ICardEffectImportSuccess,
+  ICardEffectsImportSuccess,
+} from '@/views/admin/model/cardAdminEffectTransfer'
 import type { ICardCatalogEffectRequest } from '@/services/api/types/cardCatalog'
 
 export function CardAdminEffectEditorBody({
@@ -238,6 +241,65 @@ export function CardAdminEffectEditorBody({
     })
   }
 
+  const handleExportEffectAt = async (effectIndex: number) => {
+    const effect = parsedEffects[effectIndex]
+
+    if (!effect) {
+      return
+    }
+
+    const payload = buildEffectExport({
+      effect,
+      source: { cardId: card.id, displayName: card.displayName },
+    })
+
+    const copied = await copyTextToClipboard(payload)
+
+    if (copied) {
+      showAppSuccessToast(t('admin.transfer.effect.exported'), {
+        id: 'card-effect-transfer',
+        position: 'top-right',
+      })
+      return
+    }
+
+    showAppInfoToast(t('admin.transfer.exportFailed'), {
+      id: 'card-effect-transfer',
+      position: 'top-right',
+    })
+  }
+
+  const handleImportEffect = (
+    result: ICardEffectImportSuccess,
+    destination: number | 'append',
+  ) => {
+    if (destination === 'append') {
+      const appendedIndex = parsedEffects.length
+      editorModel.setEffects([...parsedEffects, result.effect])
+      setCollapsedEffects((current) => {
+        const next = new Set(current)
+        next.add(appendedIndex)
+        return next
+      })
+    } else if (destination >= 0 && destination < parsedEffects.length) {
+      const replacedIndex = destination
+      editorModel.setEffects(
+        parsedEffects.map((effect, index) => (index === replacedIndex ? result.effect : effect)),
+      )
+      // The replaced slot is expanded so the author sees what landed before saving.
+      setCollapsedEffects((current) => {
+        const next = new Set(current)
+        next.delete(replacedIndex)
+        return next
+      })
+    }
+
+    showAppSuccessToast(t('admin.transfer.effect.applied'), {
+      id: 'card-effect-transfer',
+      position: 'top-right',
+    })
+  }
+
   return (
     <div className="mt-3 space-y-4">
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -308,6 +370,9 @@ export function CardAdminEffectEditorBody({
         onImportEffects={() => setIsImportDialogOpen(true)}
         canExportEffects={parsedEffects.length > 0}
         canImportEffects={!isBusy}
+        onExportEffectAt={(effectIndex) => {
+          void handleExportEffectAt(effectIndex)
+        }}
       />
 
       <div className="flex flex-wrap items-center gap-2">
@@ -325,8 +390,10 @@ export function CardAdminEffectEditorBody({
         <CardAdminEffectsImportDialog
           isOpen={isImportDialogOpen}
           currentCardId={card.id}
+          draftEffects={parsedEffects}
           onClose={() => setIsImportDialogOpen(false)}
-          onImport={handleImportEffects}
+          onImportEffects={handleImportEffects}
+          onImportEffect={handleImportEffect}
         />
       ) : null}
     </div>

@@ -3,6 +3,7 @@ import type { ClipboardEvent, DragEvent, ReactNode, SyntheticEvent } from 'react
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { AppButton } from '@/components/ui'
+import { CardArtHoverPreviewOverlay, CARD_ART_IMAGE_CLASS, useCardArtHoverPreview } from '@/components/ui/cards'
 import { CardAdminInfoTip } from '@/views/admin/components/controls'
 import {
   CARD_ART_MAX_UPLOAD_BYTES,
@@ -57,6 +58,7 @@ export function CardAdminArtSourceDialog({
 
   const [candidate, setCandidate] = useState<ArtSourceCandidate | null>(null)
   const [clipboardMessage, setClipboardMessage] = useState<string | null>(null)
+  const [previewTriggerRef, artHoverPreview] = useCardArtHoverPreview<HTMLDivElement>()
 
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const pasteAreaRef = useRef<HTMLDivElement | null>(null)
@@ -141,6 +143,7 @@ export function CardAdminArtSourceDialog({
   }
 
   const width = candidate?.width ?? null
+  const canPreviewArt = candidate !== null && !candidate.isUndecodable
   const isMeasuring = candidate !== null && candidate.width === null && !candidate.isUndecodable
   const isTooNarrow = width !== null && width < CARD_ART_MIN_SOURCE_WIDTH
   const isTooLarge = candidate !== null && candidate.file.size > CARD_ART_MAX_UPLOAD_BYTES
@@ -212,7 +215,13 @@ export function CardAdminArtSourceDialog({
           onDrop={handleDrop}
           className="mt-3 grid grid-cols-1 gap-3 rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--surface-muted)] p-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] sm:grid-cols-[10rem_1fr]"
         >
-          <div className="grid h-40 w-32 place-items-center overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--surface)]">
+          <div
+            ref={previewTriggerRef}
+            data-testid="admin-art-source-preview"
+            onMouseEnter={canPreviewArt ? artHoverPreview.onPointerEnter : undefined}
+            onMouseLeave={artHoverPreview.onPointerLeave}
+            className="grid h-40 w-32 place-items-center overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--surface)]"
+          >
             {candidate ? (
               <img
                 key={candidate.previewSrc}
@@ -316,6 +325,19 @@ export function CardAdminArtSourceDialog({
           </AppButton>
         </div>
       </div>
+
+      {candidate && canPreviewArt ? (
+        <CardArtHoverPreviewOverlay
+          isVisible={artHoverPreview.isVisible}
+          position={artHoverPreview.position}
+        >
+          <img
+            src={candidate.previewSrc}
+            alt=""
+            className={CARD_ART_IMAGE_CLASS}
+          />
+        </CardArtHoverPreviewOverlay>
+      ) : null}
     </div>,
     document.body,
   )

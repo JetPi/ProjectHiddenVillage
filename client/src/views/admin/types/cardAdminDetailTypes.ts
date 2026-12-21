@@ -3,7 +3,10 @@ import type {
   ICardCatalogEffectRequest,
   IUpdateCardCatalogEffectsRequest,
 } from '@/services/api/types/cardCatalog'
-import type { ICardEffectsImportSuccess } from '@/views/admin/model/cardAdminEffectTransfer'
+import type {
+  ICardEffectImportSuccess,
+  ICardEffectsImportSuccess,
+} from '@/views/admin/model/cardAdminEffectTransfer'
 
 export type ICardAdminDetailPaneProps = {
   selectedCard: ICardCatalogItemResponse | null
@@ -115,13 +118,17 @@ export type ICardAdminEffectsSectionProps = {
   onImportEffects: () => void
   canExportEffects: boolean
   canImportEffects: boolean
+  onExportEffectAt: (effectIndex: number) => void
 }
 
 export type ICardAdminEffectsImportDialogProps = {
   isOpen: boolean
   currentCardId: string | null
+  /** Draft effects in editor order, offered as replace targets when a single effect is pasted. */
+  draftEffects: ICardCatalogEffectRequest[]
   onClose: () => void
-  onImport: (result: ICardEffectsImportSuccess) => void
+  onImportEffects: (result: ICardEffectsImportSuccess) => void
+  onImportEffect: (result: ICardEffectImportSuccess, destination: number | 'append') => void
 }
 
 

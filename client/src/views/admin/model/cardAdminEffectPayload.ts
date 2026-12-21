@@ -126,7 +126,18 @@ export function normalizeEffectForSave(effect: ICardCatalogEffectRequest): ICard
   }
 }
 
-export function parseEditorPayload(draft: ICardAdminEffectEditorDraft): {
+export type IParseEditorPayloadOptions = {
+  /**
+   * Effect ids that exist on the card being edited but are not part of this draft. A single-effect import
+   * validates one effect at a time, so its branch pointers to sibling effects have to resolve against these.
+   */
+  externalEffectIds?: readonly string[]
+}
+
+export function parseEditorPayload(
+  draft: ICardAdminEffectEditorDraft,
+  options?: IParseEditorPayloadOptions,
+): {
   payload: IParsedCardAdminEffectsPayload | null
   errors: ICardAdminEffectEditorValidationErrors
 } {
@@ -154,6 +165,12 @@ export function parseEditorPayload(draft: ICardAdminEffectEditorDraft): {
       normalizedIds
         .filter((value) => value.length > 0),
     )
+    options?.externalEffectIds?.forEach((externalId) => {
+      const normalizedExternalId = externalId.trim()
+      if (normalizedExternalId.length > 0) {
+        validIds.add(normalizedExternalId)
+      }
+    })
 
     const duplicateIds = new Set<string>()
     const seenIds = new Set<string>()

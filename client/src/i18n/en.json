@@ -1109,12 +1109,12 @@
     },
     "transfer": {
       "export": "Export Effects",
-      "import": "Import Effects",
+      "import": "Import",
       "exported": "Effects copied to the clipboard.",
       "exportFailed": "The clipboard is unavailable, so the effects were not copied.",
-      "dialogTitle": "Import Card Effects",
-      "dialogBody": "Paste the JSON copied from the card you tested. Importing replaces every condition and effect on this card, and nothing is written to the server until you press Save.",
-      "label": "Effects payload",
+      "dialogTitle": "Import",
+      "dialogBody": "Paste the JSON copied from a card or from a single effect. A card payload replaces every condition and effect on this card; a single effect is added or replaces the effect you pick. Nothing is written to the server until you press Save.",
+      "label": "Import payload",
       "placeholder": "Paste the exported JSON here...",
       "summary": "Ready to import {{effects}} effects and {{conditions}} conditions.",
       "sourceCard": "Exported from {{name}} ({{id}}).",
@@ -1122,16 +1122,32 @@
       "applied": "Effects imported. Review the effect panels, then save the card.",
       "confirm": "Replace Effects",
       "cancel": "Cancel",
+      "effect": {
+        "exportFor": "Export effect {{id}}",
+        "exported": "Effect copied to the clipboard.",
+        "applied": "Effect imported. Review its panels, then save the card.",
+        "destinationLabel": "Where should this effect go?",
+        "destinationAppend": "Add as a new effect",
+        "destinationReplace": "Replace {{id}}",
+        "summary": "Ready to import effect {{id}} ({{type}}).",
+        "sourceCardUnknown": "Exported from a different card. Only the effect will be imported.",
+        "rekeyed": "This card already uses the id {{from}}, so the imported effect becomes {{id}}.",
+        "keptSlotLinks": "This slot keeps its own branch links; the payload's links were discarded.",
+        "droppedLinks": "Removed {{count}} branch link(s) pointing at effects this card does not have: {{targets}}.",
+        "confirmReplace": "Replace Effect",
+        "confirmAppend": "Add Effect"
+      },
       "errors": {
-        "empty": "Paste an exported effects payload first.",
+        "empty": "Paste an exported payload first.",
         "invalidJson": "That is not valid JSON.",
-        "shape": "Expected an exported effects payload: an object with conditions and effects lists, or a bare list of effects.",
+        "shape": "Expected an exported payload: a card export with conditions and effects lists, a single effect object, or a bare list of effects.",
         "kind": "That JSON belongs to a different export.",
         "newerVersion": "This payload was exported by a newer admin client. Update this client before importing it.",
         "effectShape": "Effect {{index}} is malformed: {{path}}.",
         "effectShapeWithId": "Effect {{index}} ({{id}}) is malformed: {{path}}.",
         "noContent": "The payload contains no conditions or effects.",
-        "validation": "The imported effects did not pass validation."
+        "validation": "The imported effects did not pass validation.",
+        "noEffect": "The payload does not contain an effect."
       }
     },
     "panels": {

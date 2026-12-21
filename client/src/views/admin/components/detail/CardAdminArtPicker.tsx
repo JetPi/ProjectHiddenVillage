@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AppButton, CardImage } from '@/components/ui'
+import { CardArtHoverPreviewOverlay, CARD_ART_IMAGE_CLASS, useCardArtHoverPreview } from '@/components/ui/cards'
 import { CARD_SIZES } from '@/components/ui/cards/constants'
 import { CardAdminArtSourceDialog } from './CardAdminArtSourceDialog'
 import { CardAdminInfoTip } from '@/views/admin/components/controls'
@@ -40,22 +41,31 @@ export function CardAdminArtPicker({
 }: ICardAdminArtPickerProps) {
   const { t } = useTranslation()
   const [isSourceDialogOpen, setIsSourceDialogOpen] = useState(false)
+  const [previewTriggerRef, artHoverPreview] = useCardArtHoverPreview<HTMLDivElement>()
 
   const isUploadDisabled = disabled || isUploading
   const hasImage = (storedArt?.reference.length ?? 0) > 0
+  const hasPreviewImage = previewSrc.trim().length > 0
 
   return (
     <div>
       <h3 className="text-sm font-semibold text-[var(--text-primary)]">{t('admin.art.title')}</h3>
 
       <div className="mt-2 grid grid-cols-1 gap-3 lg:grid-cols-[10rem_1fr]">
-        <CardImage
-          src={previewSrc}
-          srcSet={previewSrcSet ?? undefined}
-          sizes={CARD_SIZES.adminThumb}
-          alt={t('admin.art.previewAlt')}
-          className="h-auto w-40 object-contain"
-        />
+        <div
+          ref={previewTriggerRef}
+          onMouseEnter={hasPreviewImage ? artHoverPreview.onPointerEnter : undefined}
+          onMouseLeave={artHoverPreview.onPointerLeave}
+          className="w-40"
+        >
+          <CardImage
+            src={previewSrc}
+            srcSet={previewSrcSet ?? undefined}
+            sizes={CARD_SIZES.adminThumb}
+            alt={t('admin.art.previewAlt')}
+            className="h-auto w-40 object-contain"
+          />
+        </div>
 
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -131,6 +141,21 @@ export function CardAdminArtPicker({
           onClose={() => setIsSourceDialogOpen(false)}
           disabled={disabled}
         />
+      ) : null}
+
+      {hasPreviewImage ? (
+        <CardArtHoverPreviewOverlay
+          isVisible={artHoverPreview.isVisible}
+          position={artHoverPreview.position}
+        >
+          <CardImage
+            src={previewSrc}
+            srcSet={previewSrcSet ?? undefined}
+            sizes={CARD_SIZES.adminTile}
+            alt={t('admin.art.previewAlt')}
+            className={CARD_ART_IMAGE_CLASS}
+          />
+        </CardArtHoverPreviewOverlay>
       ) : null}
     </div>
   )
