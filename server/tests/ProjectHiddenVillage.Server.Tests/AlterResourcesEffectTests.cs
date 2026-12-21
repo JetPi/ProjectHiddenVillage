@@ -312,6 +312,171 @@ public sealed class AlterResourcesEffectTests
         Assert.IsFalse(context.Game.State.Player1CurrentChakras[0]);
     }
 
+    [TestMethod]
+    public void CanExecute_AcceptsReadinessAsTheOnlyAlterResourcesPayload()
+    {
+        var effectSpec = new EffectSpec
+        {
+            RuntimeEffectType = RuntimeEffects.AlterResources,
+            SummonCardReadiness =
+            [
+                new SummonCardReadinessSpec
+                {
+                    TargetRange = EffectTargetRange.Self,
+                    Operation = SummonCardReadinessOperation.Ready,
+                }
+            ]
+        };
+
+        var context = CreateContext(effectSpec, playerOneResource: 0, playerTwoResource: 0);
+
+        var canExecute = CreateEffect(effectSpec).CanExecute(context);
+
+        Assert.IsTrue(canExecute.CanExecute);
+        Assert.AreEqual(0, canExecute.FailedConditions.Count);
+    }
+
+    [TestMethod]
+    public void Execute_ReadiesActingPlayersSummonCard_WithoutTouchingTheOpponent()
+    {
+        var effectSpec = new EffectSpec
+        {
+            RuntimeEffectType = RuntimeEffects.AlterResources,
+            SummonCardReadiness =
+            [
+                new SummonCardReadinessSpec
+                {
+                    TargetRange = EffectTargetRange.Self,
+                    Operation = SummonCardReadinessOperation.Ready,
+                }
+            ]
+        };
+
+        var context = CreateContext(effectSpec, playerOneResource: 0, playerTwoResource: 0);
+        context.Game.State.SetSummonCardReady("p1", false);
+        context.Game.State.SetSummonCardReady("p2", false);
+
+        var result = CreateEffect(effectSpec).Execute(context, []);
+
+        Assert.IsFalse(result.IsError);
+        Assert.IsTrue(context.Game.State.IsSummonCardReady("p1"));
+        Assert.IsFalse(context.Game.State.IsSummonCardReady("p2"));
+    }
+
+    [TestMethod]
+    public void Execute_ReadiesOpponentSummonCard()
+    {
+        var effectSpec = new EffectSpec
+        {
+            RuntimeEffectType = RuntimeEffects.AlterResources,
+            SummonCardReadiness =
+            [
+                new SummonCardReadinessSpec
+                {
+                    TargetRange = EffectTargetRange.Opponent,
+                    Operation = SummonCardReadinessOperation.Ready,
+                }
+            ]
+        };
+
+        var context = CreateContext(effectSpec, playerOneResource: 0, playerTwoResource: 0);
+        context.Game.State.SetSummonCardReady("p1", false);
+        context.Game.State.SetSummonCardReady("p2", false);
+
+        var result = CreateEffect(effectSpec).Execute(context, []);
+
+        Assert.IsFalse(result.IsError);
+        Assert.IsFalse(context.Game.State.IsSummonCardReady("p1"));
+        Assert.IsTrue(context.Game.State.IsSummonCardReady("p2"));
+    }
+
+    [TestMethod]
+    public void Execute_ReadiesBothSummonCards_ForAnyTargetRange()
+    {
+        var effectSpec = new EffectSpec
+        {
+            RuntimeEffectType = RuntimeEffects.AlterResources,
+            SummonCardReadiness =
+            [
+                new SummonCardReadinessSpec
+                {
+                    TargetRange = EffectTargetRange.Any,
+                    Operation = SummonCardReadinessOperation.Ready,
+                }
+            ]
+        };
+
+        var context = CreateContext(effectSpec, playerOneResource: 0, playerTwoResource: 0);
+        context.Game.State.SetSummonCardReady("p1", false);
+        context.Game.State.SetSummonCardReady("p2", false);
+
+        var result = CreateEffect(effectSpec).Execute(context, []);
+
+        Assert.IsFalse(result.IsError);
+        Assert.IsTrue(context.Game.State.IsSummonCardReady("p1"));
+        Assert.IsTrue(context.Game.State.IsSummonCardReady("p2"));
+    }
+
+    [TestMethod]
+    public void Execute_TreatsReadinessOnAnAlreadyReadySummonCard_AsSuccess()
+    {
+        var effectSpec = new EffectSpec
+        {
+            RuntimeEffectType = RuntimeEffects.AlterResources,
+            SummonCardReadiness =
+            [
+                new SummonCardReadinessSpec
+                {
+                    TargetRange = EffectTargetRange.Self,
+                    Operation = SummonCardReadinessOperation.Ready,
+                }
+            ]
+        };
+
+        var context = CreateContext(effectSpec, playerOneResource: 0, playerTwoResource: 0);
+        context.Game.State.SetSummonCardReady("p1", true);
+
+        var result = CreateEffect(effectSpec).Execute(context, []);
+
+        Assert.IsFalse(result.IsError);
+        Assert.IsTrue(context.Game.State.IsSummonCardReady("p1"));
+    }
+
+    [TestMethod]
+    public void Execute_AppliesReadinessAlongsideAChakraAdjustment()
+    {
+        var effectSpec = new EffectSpec
+        {
+            RuntimeEffectType = RuntimeEffects.AlterResources,
+            ChakraAdjustments =
+            [
+                new ChakraAdjustmentSpec
+                {
+                    TargetRange = EffectTargetRange.Self,
+                    Operation = ChakraAdjustmentOperation.Pay,
+                    Amount = 1,
+                }
+            ],
+            SummonCardReadiness =
+            [
+                new SummonCardReadinessSpec
+                {
+                    TargetRange = EffectTargetRange.Self,
+                    Operation = SummonCardReadinessOperation.Ready,
+                }
+            ]
+        };
+
+        var context = CreateContext(effectSpec, playerOneResource: 2, playerTwoResource: 0);
+        context.Game.State.SetSummonCardReady("p1", false);
+
+        var result = CreateEffect(effectSpec).Execute(context, []);
+
+        Assert.IsFalse(result.IsError);
+        Assert.AreEqual(1, context.Game.State.Players[0].ResourcePool);
+        Assert.IsTrue(context.Game.State.IsSummonCardReady("p1"));
+    }
+
     private static void ApplyChakraRecoveryLock(GameState state, string sourceCardInstanceId, string targetPlayerId)
     {
         state.AppliedCardEffects.Add(new AppliedCardEffectState

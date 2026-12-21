@@ -1428,6 +1428,20 @@ public sealed partial class InMemoryGameInstanceRegistry
                 ValidTargets: []);
         }
 
+        if (!SummonCardReadinessRules.CanActivate(instance.State, playerId, entryEffect, out var readinessDisabledReason))
+        {
+            return new GameCardActionTargetsResponse(
+                ActionId: actionId,
+                SourceCardInstanceId: sourceCardInstanceId,
+                IsEnabled: false,
+                DisabledReason: readinessDisabledReason,
+                MinimumTargetCount: entryEffect.TargetRules.MinimumTargetCount,
+                MaximumTargetCount: entryEffect.TargetRules.MaximumTargetCount,
+                ExactTargetCount: entryEffect.TargetRules.ExactTargetCount,
+                AutoSelectAllValidTargets: entryEffect.TargetRules.AutoSelectAllValidTargets,
+                ValidTargets: []);
+        }
+
         var activationArguments = new Dictionary<string, string>(arguments, StringComparer.Ordinal);
         var activationCost = SupportActivationPlanner.ResolveActivationCost(entryEffect);
         if (activationCost > 0)
@@ -1647,6 +1661,20 @@ public sealed partial class InMemoryGameInstanceRegistry
                 ValidTargets: []);
         }
 
+        if (!SummonCardReadinessRules.CanActivate(instance.State, playerId, effectSpec, out var readinessDisabledReason))
+        {
+            return new GameCardActionTargetsResponse(
+                ActionId: actionId,
+                SourceCardInstanceId: sourceCardInstanceId,
+                IsEnabled: false,
+                DisabledReason: readinessDisabledReason,
+                MinimumTargetCount: effectSpec.TargetRules.MinimumTargetCount,
+                MaximumTargetCount: effectSpec.TargetRules.MaximumTargetCount,
+                ExactTargetCount: effectSpec.TargetRules.ExactTargetCount,
+                AutoSelectAllValidTargets: effectSpec.TargetRules.AutoSelectAllValidTargets,
+                ValidTargets: []);
+        }
+
         var effectArguments = new Dictionary<string, string>(arguments, StringComparer.Ordinal);
         if (effectSpec.ChakraCost is > 0)
         {
@@ -1856,6 +1884,11 @@ public sealed partial class InMemoryGameInstanceRegistry
             throw new InvalidOperationException(recoveryDisabledReason);
         }
 
+        if (!SummonCardReadinessRules.CanActivate(instance.State, playerId, effectSpec, out var readinessDisabledReason))
+        {
+            throw new InvalidOperationException(readinessDisabledReason);
+        }
+
         arguments[ReactiveEffectExecutionConstants.ActiveEffectSpecIdArgument] = string.IsNullOrWhiteSpace(effectSpec.Id)
             ? effectSpec.RuntimeEffectType.ToString()
             : effectSpec.Id;
@@ -1968,6 +2001,11 @@ public sealed partial class InMemoryGameInstanceRegistry
         if (!SupportTimingRules.IsTimingAvailable(entryEffect.Timing, instance.State, playerId, isFromSupportZone))
         {
             throw new InvalidOperationException("Support timing is not available right now.");
+        }
+
+        if (!SummonCardReadinessRules.CanActivate(instance.State, playerId, entryEffect, out var readinessDisabledReason))
+        {
+            throw new InvalidOperationException(readinessDisabledReason);
         }
 
         var selectedTargets = request.SelectedTargets ?? [];

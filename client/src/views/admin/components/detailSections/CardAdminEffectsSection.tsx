@@ -47,6 +47,7 @@ import {
   CardAdminPassiveSettingsPanel,
   CardAdminRevealCardPanel,
   CardAdminSearchCardPanel,
+  CardAdminSummonCardReadinessPanel,
   CardAdminSummonSettingsPanel,
   CardAdminTargetRulesPanel,
 } from '@/views/admin/components/detailPanels'
@@ -390,6 +391,7 @@ export function CardAdminEffectsSection({
                   <div className="space-y-1">
                     <label className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">{t('admin.detail.sections.runtimeEffectType')}</label>
                     <CardAdminSelect
+                      data-testid="effect-runtime-effect-type"
                       value={effect.runtimeEffectType}
                       onValueChange={(value) =>
                         updateEffectAt(effectIndex, (current) => {
@@ -462,6 +464,10 @@ export function CardAdminEffectsSection({
                             summonCardFlips:
                               nextRuntimeEffectType === 'Alter Resources'
                                 ? current.summonCardFlips
+                                : [],
+                            summonCardReadiness:
+                              nextRuntimeEffectType === 'Alter Resources'
+                                ? current.summonCardReadiness
                                 : [],
                             faceStateLocks:
                               nextRuntimeEffectType === 'Alter Resources'
@@ -646,6 +652,14 @@ export function CardAdminEffectsSection({
 
                 {effect.runtimeEffectType === 'Alter Resources' ? (
                   <CardAdminFaceStateFlipsPanel
+                    effect={effect}
+                    effectIndex={effectIndex}
+                    updateEffectAt={updateEffectAt}
+                  />
+                ) : null}
+
+                {effect.runtimeEffectType === 'Alter Resources' ? (
+                  <CardAdminSummonCardReadinessPanel
                     effect={effect}
                     effectIndex={effectIndex}
                     updateEffectAt={updateEffectAt}

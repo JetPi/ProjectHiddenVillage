@@ -2224,6 +2224,220 @@ public sealed class InMemoryGameInstanceRegistryTests
     }
 
     [TestMethod]
+    public void ExecuteCardAction_LeaderAbility_ReadiesTheRestedsSummonCard()
+    {
+        // "Stand your summon card back up": an AlterResources readiness step on the leader's ActivateMain
+        // ability. The flag is what the hand summon action and the submit path both gate on, so this pins the
+        // engine wiring end to end: the rested summon card is ready again and the opponent's is untouched.
+        var game = CreateLeaderRecoveryGame(playerTurnCount: 3, resourcePool: 0);
+        var leaderInstance = game.State.Players[1].LeaderCardInstance!;
+        var leaderCard = (LeaderCard)game.State.CardDefinitions["leader-def"];
+
+        leaderCard.Effects =
+        [
+            new EffectSpec
+            {
+                Id = "ready-summon-card",
+                EffectType = EffectKind.Activated,
+                Timing = EffectTiming.ActivateMain,
+                RuntimeEffectType = RuntimeEffects.AlterResources,
+                SummonCardReadiness =
+                [
+                    new SummonCardReadinessSpec
+                    {
+                        TargetRange = EffectTargetRange.Self,
+                        Operation = SummonCardReadinessOperation.Ready,
+                    }
+                ],
+            }
+        ];
+
+        game.State.SetSummonCardReady("p2", false);
+        game.State.SetSummonCardReady("p1", false);
+        Assert.IsFalse(game.State.IsSummonCardReady("p2"));
+
+        registry.ExecuteCardAction(
+            game.Id,
+            new GameCardActionExecutionRequest(
+                PlayerId: "p2",
+                ActionId: $"leader-effect:{leaderInstance.InstanceId}:ready-summon-card",
+                SourceCardInstanceId: leaderInstance.InstanceId),
+            CreateAlterResourcesExecutor());
+
+        Assert.IsTrue(game.State.IsSummonCardReady("p2"));
+        Assert.IsFalse(game.State.IsSummonCardReady("p1"), "the opponent's summon card is untouched");
+    }
+
+    [TestMethod]
+    public void GetCardActionTargets_ReadinessAbility_IsDisabledWhileTheSummonCardIsReady()
+    {
+        var game = CreateLeaderReadinessAbilityGame();
+        var leaderInstance = game.State.Players[1].LeaderCardInstance!;
+
+        game.State.SetSummonCardReady("p2", true);
+
+        var whileReady = registry.GetCardActionTargets(
+            game.Id,
+            new GameCardActionTargetsRequest(
+                PlayerId: "p2",
+                ActionId: $"leader-effect:{leaderInstance.InstanceId}:ready-summon-card",
+                SourceCardInstanceId: leaderInstance.InstanceId),
+            CreateCanExecuteEvaluator());
+
+        Assert.IsFalse(whileReady.IsEnabled);
+        Assert.AreEqual(SummonCardReadinessRules.SelfAlreadyReadyReason, whileReady.DisabledReason);
+
+        // A summon spent the summon card, so the same chip is now the way to get it back.
+        game.State.SetSummonCardReady("p2", false);
+
+        var afterSummon = registry.GetCardActionTargets(
+            game.Id,
+            new GameCardActionTargetsRequest(
+                PlayerId: "p2",
+                ActionId: $"leader-effect:{leaderInstance.InstanceId}:ready-summon-card",
+                SourceCardInstanceId: leaderInstance.InstanceId),
+            CreateCanExecuteEvaluator());
+
+        Assert.IsTrue(afterSummon.IsEnabled, afterSummon.DisabledReason ?? string.Empty);
+    }
+
+    [TestMethod]
+    public void ExecuteCardAction_ReadinessAbility_RefusesWhileTheSummonCardIsReady()
+    {
+        var game = CreateLeaderReadinessAbilityGame();
+        var leaderInstance = game.State.Players[1].LeaderCardInstance!;
+
+        var ex = Assert.ThrowsException<InvalidOperationException>(() =>
+            registry.ExecuteCardAction(
+                game.Id,
+                new GameCardActionExecutionRequest(
+                    PlayerId: "p2",
+                    ActionId: $"leader-effect:{leaderInstance.InstanceId}:ready-summon-card",
+                    SourceCardInstanceId: leaderInstance.InstanceId),
+                CreateAlterResourcesExecutor()));
+
+        Assert.AreEqual(SummonCardReadinessRules.SelfAlreadyReadyReason, ex.Message);
+        Assert.IsTrue(game.State.IsSummonCardReady("p2"));
+    }
+
+    [TestMethod]
+    public void ExecuteCardAction_NormalSummon_ThenReadinessAbility_AllowsASecondSummonInTheSameTurn()
+    {
+        var game = CreateLeaderReadinessAbilityGame(putCardsInHand: true);
+        var leaderInstance = game.State.Players[1].LeaderCardInstance!;
+
+        registry.ExecuteCardAction(
+            game.Id,
+            new GameCardActionExecutionRequest(
+                PlayerId: "p2",
+                ActionId: "summon-to-field:hand-1",
+                SourceCardInstanceId: "hand-1"),
+            CreateAlterResourcesExecutor());
+
+        Assert.IsFalse(game.State.IsSummonCardReady("p2"), "the normal summon spends the summon card");
+
+        // The case the payload exists for: the spent summon card is readied again mid-turn.
+        registry.ExecuteCardAction(
+            game.Id,
+            new GameCardActionExecutionRequest(
+                PlayerId: "p2",
+                ActionId: $"leader-effect:{leaderInstance.InstanceId}:ready-summon-card",
+                SourceCardInstanceId: leaderInstance.InstanceId),
+            CreateAlterResourcesExecutor());
+
+        Assert.IsTrue(game.State.IsSummonCardReady("p2"));
+        Assert.AreEqual(1, game.State.Players[1].Battlefield.Count);
+
+        registry.ExecuteCardAction(
+            game.Id,
+            new GameCardActionExecutionRequest(
+                PlayerId: "p2",
+                ActionId: "summon-to-field:hand-2",
+                SourceCardInstanceId: "hand-2"),
+            CreateAlterResourcesExecutor());
+
+        Assert.AreEqual(2, game.State.Players[1].Battlefield.Count, "the readied summon card paid for a second summon");
+        Assert.IsFalse(game.State.IsSummonCardReady("p2"));
+    }
+
+    [TestMethod]
+    public void GetCardActionTargets_MixedReadinessAbility_StaysEnabledWhileTheSummonCardIsReady()
+    {
+        // The readiness rides along with a chakra recovery, so the activation still does something: it must not
+        // be refused because one part of its payload would be a no-op.
+        var mixedAbility = BuildReadinessAbilityEffect();
+        mixedAbility.ChakraAdjustments =
+        [
+            new ChakraAdjustmentSpec
+            {
+                TargetRange = EffectTargetRange.Self,
+                Operation = ChakraAdjustmentOperation.Recover,
+                Amount = 1,
+            }
+        ];
+
+        var game = CreateLeaderReadinessAbilityGame(ability: mixedAbility);
+        var leaderInstance = game.State.Players[1].LeaderCardInstance!;
+        game.State.SetSummonCardReady("p2", true);
+
+        var response = registry.GetCardActionTargets(
+            game.Id,
+            new GameCardActionTargetsRequest(
+                PlayerId: "p2",
+                ActionId: $"leader-effect:{leaderInstance.InstanceId}:ready-summon-card",
+                SourceCardInstanceId: leaderInstance.InstanceId),
+            CreateCanExecuteEvaluator());
+
+        Assert.IsTrue(response.IsEnabled, response.DisabledReason ?? string.Empty);
+    }
+
+    [TestMethod]
+    public void ExecuteCardAction_ReadinessChain_StillRunsTheFollowUpWhenTheSummonCardIsReady()
+    {
+        // "Ready your summon card. If you do, gain 1 leader life." The readiness cannot change anything here, so
+        // it no-ops, and the action carries on down its failure-free chain instead of the whole activation failing.
+        var chainEntry = BuildReadinessAbilityEffect();
+        chainEntry.OnSuccessEffectId = "follow-up";
+
+        var followUp = new EffectSpec
+        {
+            Id = "follow-up",
+            IsSubordinate = true,
+            EffectType = EffectKind.Activated,
+            Timing = EffectTiming.ActivateMain,
+            RuntimeEffectType = RuntimeEffects.ChangeValues,
+            ExecutionTargetSource = EffectExecutionTargetSource.None,
+            AttributeModifications =
+            [
+                new AttributeModificationSpec
+                {
+                    TargetType = AttributeModificationTargetType.Leader,
+                    TargetRange = EffectTargetRange.Self,
+                    Attribute = EffectAttributeType.LeaderCurrentLife,
+                    Operation = AttributeModificationOperation.Add,
+                    Value = 1,
+                }
+            ],
+        };
+
+        var game = CreateLeaderReadinessAbilityGame(ability: chainEntry, extraEffects: [followUp]);
+        var leaderInstance = game.State.Players[1].LeaderCardInstance!;
+        var lifeBefore = leaderInstance.CurrentLife;
+        game.State.SetSummonCardReady("p2", true);
+
+        registry.ExecuteCardAction(
+            game.Id,
+            new GameCardActionExecutionRequest(
+                PlayerId: "p2",
+                ActionId: $"leader-effect:{leaderInstance.InstanceId}:ready-summon-card",
+                SourceCardInstanceId: leaderInstance.InstanceId),
+            CreateReadinessChainExecutor());
+
+        Assert.AreEqual(lifeBefore + 1, leaderInstance.CurrentLife);
+        Assert.IsTrue(game.State.IsSummonCardReady("p2"));
+    }
+
+    [TestMethod]
     public void ExecuteCardAction_SuppliesTheIsSecondTurnOrLaterArgument_FromTheActingPlayersTurnCount()
     {
         var game = registry.Create(
@@ -2409,6 +2623,99 @@ public sealed class InMemoryGameInstanceRegistryTests
         return game;
     }
 
+    /// <summary>
+    /// p2's MainPhase with a leader whose ActivateMain ability carries the summon-card readiness payload - by
+    /// default the standalone "ready your summon card" ability, or the payload a test builds itself.
+    /// </summary>
+    private GameInstance CreateLeaderReadinessAbilityGame(
+        bool putCardsInHand = false,
+        EffectSpec? ability = null,
+        IReadOnlyList<EffectSpec>? extraEffects = null)
+    {
+        var definitions = BuildDefinitionsWithLeaderEffects();
+        definitions["card-1"] = new CharacterCard
+        {
+            Id = "card-1",
+            DisplayName = "card-1",
+            Name = ["card-1"],
+            Type = CardType.Character,
+            Traits = [],
+            Color = CardColor.Red,
+            Description = string.Empty,
+            Damage = 1,
+            Power = 1,
+            Health = 2,
+            Conditions = [],
+            Effects = [],
+        };
+
+        var game = registry.Create(
+            players:
+            [
+                new Player { Id = "p1", Deck = ["leader-def", "card-1"] },
+                new Player { Id = "p2", Deck = ["leader-def", "card-1"] }
+            ],
+            cardDefinitions: definitions,
+            random: new FixedIndexRandom(0));
+
+        game.PendingPrompts.Clear();
+        game.State.Phase = GamePhase.MainPhase;
+        game.State.ActivePlayerId = "p2";
+        game.State.PriorityPlayerId = "p2";
+        game.State.TurnNumber = 3;
+
+        var leaderCard = (LeaderCard)game.State.CardDefinitions["leader-def"];
+        leaderCard.Effects = [ability ?? BuildReadinessAbilityEffect(), .. extraEffects ?? []];
+
+        if (putCardsInHand)
+        {
+            game.State.Players[1].Hand.Add(new CardInstance
+            {
+                InstanceId = "hand-1",
+                CardDefinitionId = "card-1",
+                OwnerPlayerId = "p2",
+                ControllerPlayerId = "p2",
+            });
+            game.State.Players[1].Hand.Add(new CardInstance
+            {
+                InstanceId = "hand-2",
+                CardDefinitionId = "card-1",
+                OwnerPlayerId = "p2",
+                ControllerPlayerId = "p2",
+            });
+        }
+
+        return game;
+    }
+
+    private static EffectSpec BuildReadinessAbilityEffect()
+    {
+        return new EffectSpec
+        {
+            Id = "ready-summon-card",
+            EffectType = EffectKind.Activated,
+            Timing = EffectTiming.ActivateMain,
+            RuntimeEffectType = RuntimeEffects.AlterResources,
+            SummonCardReadiness =
+            [
+                new SummonCardReadinessSpec
+                {
+                    TargetRange = EffectTargetRange.Self,
+                    Operation = SummonCardReadinessOperation.Ready,
+                }
+            ],
+        };
+    }
+
+    private static GameEffectCanExecuteEvaluator CreateCanExecuteEvaluator()
+    {
+        return new GameEffectCanExecuteEvaluator(
+            new EffectContextConditionEvaluator(),
+            new EffectTargetResolver(),
+            new GameValidTargetResultFactory(),
+            new GameEffectConditionDiagnostics());
+    }
+
     /// <summary>The real sequential executor carrying the single runtime effect the authored recovery uses.</summary>
     private static IGameSequentialEffectExecutor CreateAlterResourcesExecutor()
     {
@@ -2422,6 +2729,22 @@ public sealed class InMemoryGameInstanceRegistryTests
             new GameCardEffectRegistry(
             [
                 new AlterResourcesEffect(new GameRuntimeEffectSpecResolver(), canExecuteEvaluator)
+            ]));
+    }
+
+    /// <summary>The real executor with the readiness effect and the ChangeValues follower a chain reaches.</summary>
+    private static IGameSequentialEffectExecutor CreateReadinessChainExecutor()
+    {
+        var canExecuteEvaluator = CreateCanExecuteEvaluator();
+
+        return new GameSequentialEffectExecutor(
+            new GameCardEffectRegistry(
+            [
+                new AlterResourcesEffect(new GameRuntimeEffectSpecResolver(), canExecuteEvaluator),
+                new ModifyAttributeEffect(
+                    new GameRuntimeEffectSpecResolver(),
+                    canExecuteEvaluator,
+                    new EffectTargetResolver())
             ]));
     }
 

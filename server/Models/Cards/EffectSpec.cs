@@ -137,6 +137,17 @@ public sealed class SummonCardFlipSpec
     public SummonCardFaceState FaceState { get; set; } = SummonCardFaceState.FaceUp;
 }
 
+/// <summary>
+/// Readies (restands) the target players' summon card, which is otherwise only readied by the Refresh phase.
+/// The audience is player-scoped by <see cref="TargetRange"/>, the same way chakra adjustments pick theirs.
+/// </summary>
+public sealed class SummonCardReadinessSpec
+{
+    public EffectTargetRange TargetRange { get; set; } = EffectTargetRange.Self;
+
+    public SummonCardReadinessOperation Operation { get; set; } = SummonCardReadinessOperation.Ready;
+}
+
 public sealed class FaceStateLockSpec
 {
     public FaceStateTargetCategory TargetCategory { get; set; } = FaceStateTargetCategory.ChakraCard;
@@ -334,6 +345,8 @@ public sealed class EffectSpec
     public IReadOnlyList<ChakraAdjustmentSpec> ChakraAdjustments { get; set; } = [];
 
     public IReadOnlyList<SummonCardFlipSpec> SummonCardFlips { get; set; } = [];
+
+    public IReadOnlyList<SummonCardReadinessSpec> SummonCardReadiness { get; set; } = [];
 
     public IReadOnlyList<FaceStateLockSpec> FaceStateLocks { get; set; } = [];
 

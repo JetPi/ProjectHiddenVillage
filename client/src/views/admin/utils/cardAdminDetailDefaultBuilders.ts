@@ -10,6 +10,7 @@ import type {
   ICardCatalogPassiveConsequenceRequest,
   ICardCatalogPassiveReevaluationRequest,
   ICardCatalogSummonCardFlipRequest,
+  ICardCatalogSummonCardReadinessRequest,
   ICardCatalogZoneCardPropertyPredicateRequest,
   ICardCatalogZoneCardRestrictionRequest,
 } from '@/services/api/types/cardCatalog'
@@ -47,6 +48,7 @@ export function createDefaultEffect(): ICardCatalogEffectRequest {
     attributeModifications: [],
     chakraAdjustments: [],
     summonCardFlips: [],
+    summonCardReadiness: [],
     faceStateLocks: [],
     moveCardActions: [],
     contextRules: [],
@@ -168,6 +170,13 @@ export function createDefaultSummonCardFlip(): ICardCatalogSummonCardFlipRequest
     targetCategory: 'Chakra Card',
     targetRange: 'Self',
     faceState: 'Face Up',
+  }
+}
+
+export function createDefaultSummonCardReadiness(): ICardCatalogSummonCardReadinessRequest {
+  return {
+    targetRange: 'Self',
+    operation: 'Ready',
   }
 }
 

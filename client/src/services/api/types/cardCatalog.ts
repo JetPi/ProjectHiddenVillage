@@ -113,6 +113,11 @@ export type ICardCatalogSummonCardFlipRequest = {
   faceState: string
 }
 
+export type ICardCatalogSummonCardReadinessRequest = {
+  targetRange: string
+  operation: string
+}
+
 export type ICardCatalogFaceStateLockRequest = {
   targetCategory: string
   operation: string
@@ -200,6 +205,7 @@ export type ICardCatalogEffectRequest = {
   attributeModifications: ICardCatalogAttributeModificationRequest[]
   chakraAdjustments: ICardCatalogChakraAdjustmentRequest[]
   summonCardFlips: ICardCatalogSummonCardFlipRequest[]
+  summonCardReadiness: ICardCatalogSummonCardReadinessRequest[]
   faceStateLocks: ICardCatalogFaceStateLockRequest[]
   moveCardActions: ICardCatalogMoveCardActionRequest[]
   contextRules: ICardCatalogEffectContextRuleSetRequest[]

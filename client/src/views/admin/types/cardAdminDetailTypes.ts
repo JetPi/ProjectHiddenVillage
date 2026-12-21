@@ -262,6 +262,8 @@ export type ICardAdminFaceStateFlipsPanelProps = ICardAdminEffectPanelBaseProps
 
 export type ICardAdminFaceStateLocksPanelProps = ICardAdminEffectPanelBaseProps
 
+export type ICardAdminSummonCardReadinessPanelProps = ICardAdminEffectPanelBaseProps
+
 export type ICardAdminMoveCardActionsPanelProps = ICardAdminEffectPanelBaseProps
 
 export type ICardAdminSearchCardPanelProps = ICardAdminEffectPanelBaseProps

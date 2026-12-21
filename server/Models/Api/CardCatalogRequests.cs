@@ -62,6 +62,7 @@ public sealed record CardCatalogEffectResponse(
     IReadOnlyList<CardCatalogAttributeModificationResponse> AttributeModifications,
     IReadOnlyList<CardCatalogChakraAdjustmentResponse> ChakraAdjustments,
     IReadOnlyList<CardCatalogSummonCardFlipResponse> SummonCardFlips,
+    IReadOnlyList<CardCatalogSummonCardReadinessResponse> SummonCardReadiness,
     IReadOnlyList<CardCatalogFaceStateLockResponse> FaceStateLocks,
     IReadOnlyList<CardCatalogMoveCardActionResponse> MoveCardActions,
     IReadOnlyList<CardCatalogEffectContextRuleSetResponse> ContextRules,
@@ -115,6 +116,10 @@ public sealed record CardCatalogSummonCardFlipResponse(
     string TargetCategory,
     string TargetRange,
     string FaceState);
+
+public sealed record CardCatalogSummonCardReadinessResponse(
+    string TargetRange,
+    string Operation);
 
 public sealed record CardCatalogFaceStateLockResponse(
     string TargetCategory,

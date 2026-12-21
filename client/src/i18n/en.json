@@ -1281,6 +1281,12 @@
         "add": "Add Face State Flip",
         "remove": "Remove Face State Flip"
       },
+      "summonCardReadiness": {
+        "title": "Summon Card Readiness",
+        "help": "Turns the target players' summon card ready, so they can normal summon again this turn. Pair it with a once-per-turn restriction so the extra summon stays bounded.",
+        "add": "Add Summon Card Ready",
+        "remove": "Remove Summon Card Ready"
+      },
       "faceStateLocks": {
         "title": "Face State Locks",
         "add": "Add Face State Lock",
@@ -1475,6 +1481,9 @@
       },
       "faceStateLockOperation": {
         "cannotTurnFaceUp": "Cannot Turn Face Up"
+      },
+      "summonCardReadinessOperation": {
+        "ready": "Ready"
       },
       "moveCardOperation": {
         "move": "Move",

@@ -163,6 +163,7 @@ public sealed class InterruptAttackEffect(
             AttributeModifications = effectSpec.AttributeModifications,
             ChakraAdjustments = effectSpec.ChakraAdjustments,
             SummonCardFlips = effectSpec.SummonCardFlips,
+            SummonCardReadiness = effectSpec.SummonCardReadiness,
             SuppressSummonedTargetsEffectsWhileOnField = effectSpec.SuppressSummonedTargetsEffectsWhileOnField,
             KeywordModifications = effectSpec.KeywordModifications,
             ContextRules = effectSpec.ContextRules,

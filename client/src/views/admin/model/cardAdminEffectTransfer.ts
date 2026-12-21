@@ -109,6 +109,7 @@ const EFFECT_LIST_FIELDS: Array<keyof ICardCatalogEffectRequest> = [
   'attributeModifications',
   'chakraAdjustments',
   'summonCardFlips',
+  'summonCardReadiness',
   'faceStateLocks',
   'moveCardActions',
   'contextRules',

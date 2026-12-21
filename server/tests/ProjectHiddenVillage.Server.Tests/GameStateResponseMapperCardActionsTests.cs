@@ -403,6 +403,59 @@ public sealed class GameStateResponseMapperCardActionsTests
     }
 
     [TestMethod]
+    public void ToGameStateResponse_DisablesSummonCardReadinessAbility_WhileTheSummonCardIsReady()
+    {
+        var requesterId = Guid.NewGuid().ToString("N");
+        var opponentId = Guid.NewGuid().ToString("N");
+
+        var state = BuildState(requesterId, opponentId);
+        state.Phase = GamePhase.MainPhase;
+        state.ActivePlayerId = requesterId;
+        state.PriorityPlayerId = requesterId;
+
+        var leaderCard = (LeaderCard)state.CardDefinitions["leader-def"];
+        leaderCard.Effects =
+        [
+            new EffectSpec
+            {
+                Id = "ready-summon-card",
+                EffectType = EffectKind.Activated,
+                Timing = EffectTiming.ActivateMain,
+                RuntimeEffectType = RuntimeEffects.AlterResources,
+                SummonCardReadiness =
+                [
+                    new SummonCardReadinessSpec
+                    {
+                        TargetRange = EffectTargetRange.Self,
+                        Operation = SummonCardReadinessOperation.Ready,
+                    }
+                ],
+            }
+        ];
+
+        state.SetSummonCardReady(requesterId, true);
+
+        var whileReady = GameStateResponseMapper.ToGameStateResponse(state, requesterId);
+        var readyAction = GetLeaderEffectActions(
+            whileReady.Players.Single(player => player.PlayerId == requesterId).Leader)
+            .Single(action => action.ActionId.EndsWith(":ready-summon-card", StringComparison.Ordinal));
+
+        // Readying an already-ready summon card changes nothing, so the chip is disabled with the reason the
+        // engine also refuses a direct submit with.
+        Assert.IsFalse(readyAction.IsEnabled);
+        Assert.AreEqual(SummonCardReadinessRules.SelfAlreadyReadyReason, readyAction.DisabledReason);
+
+        state.SetSummonCardReady(requesterId, false);
+
+        var afterSummon = GameStateResponseMapper.ToGameStateResponse(state, requesterId);
+        var enabledAction = GetLeaderEffectActions(
+            afterSummon.Players.Single(player => player.PlayerId == requesterId).Leader)
+            .Single(action => action.ActionId.EndsWith(":ready-summon-card", StringComparison.Ordinal));
+
+        Assert.IsTrue(enabledAction.IsEnabled, enabledAction.DisabledReason ?? string.Empty);
+    }
+
+    [TestMethod]
     public void ToGameStateResponse_DisablesSummonRequirementSummon_WhenTributeRequirementsAreUnsatisfied()
     {
         var requesterId = Guid.NewGuid().ToString("N");

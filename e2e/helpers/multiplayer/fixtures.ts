@@ -97,6 +97,7 @@ const RUSH_ON_TEN_POWER_EFFECTS: Record<string, unknown>[] = [
     attributeModifications: [],
     chakraAdjustments: [],
     summonCardFlips: [],
+    summonCardReadiness: [],
     faceStateLocks: [],
     moveCardActions: [],
     contextRules: [],

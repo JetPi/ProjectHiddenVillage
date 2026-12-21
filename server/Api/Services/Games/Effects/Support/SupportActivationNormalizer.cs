@@ -154,6 +154,7 @@ public static class SupportActivationNormalizer
                 modification.TargetType != KeywordModificationTargetType.SelectedTargets)
             && effect.MoveCardActions.Count == 0
             && effect.SummonCardFlips.Count == 0
+            && effect.SummonCardReadiness.Count == 0
             && effect.FaceStateLocks.Count == 0;
     }
 
@@ -198,12 +199,14 @@ public static class SupportActivationNormalizer
         var hasOwnStatePayload = effect.FaceStateLocks.Count > 0
             || effect.ChakraAdjustments.Count > 0
             || effect.SummonCardFlips.Count > 0
+            || effect.SummonCardReadiness.Count > 0
             || effect.AttributeModifications.Count > 0;
 
         return hasOwnStatePayload
             && effect.TargetRange == EffectTargetRange.Self
             && effect.FaceStateLocks.All(faceStateLock => faceStateLock.TargetRange == EffectTargetRange.Self)
             && effect.ChakraAdjustments.All(adjustment => adjustment.TargetRange == EffectTargetRange.Self)
-            && effect.SummonCardFlips.All(flip => flip.TargetRange == EffectTargetRange.Self);
+            && effect.SummonCardFlips.All(flip => flip.TargetRange == EffectTargetRange.Self)
+            && effect.SummonCardReadiness.All(readiness => readiness.TargetRange == EffectTargetRange.Self);
     }
 }
