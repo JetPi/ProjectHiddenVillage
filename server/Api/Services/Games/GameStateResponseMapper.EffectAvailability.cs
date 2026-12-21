@@ -30,6 +30,13 @@ public static partial class GameStateResponseMapper
             }
         }
 
+        if (!SummonCardReadinessRules.CanActivate(state, player.PlayerId, effectSpec, out var readinessDisabledReason))
+        {
+            // Ready your summon card is only worth activating while it is rested; the registry re-checks the same
+            // verdict on submit (SummonCardReadinessRules).
+            return (false, readinessDisabledReason);
+        }
+
         if (evaluationGame is null)
         {
             try

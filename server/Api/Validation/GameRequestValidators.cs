@@ -546,6 +546,7 @@ public sealed class UpdateCardEffectsRequestValidator : AbstractValidator<Update
                         || (value.AttributeModifications.Count == 0
                             && value.ChakraAdjustments.Count == 0
                             && value.SummonCardFlips.Count == 0
+                            && value.SummonCardReadiness.Count == 0
                             && value.FaceStateLocks.Count == 0
                             && value.MoveCardActions.Count == 0
                             && value.KeywordModifications.Count == 0))
@@ -586,6 +587,40 @@ public sealed class UpdateCardEffectsRequestValidator : AbstractValidator<Update
                 effect.RuleFor(value => value)
                     .Must(value => value.RuntimeEffectType == RuntimeEffects.AlterResources || value.SummonCardFlips.Count == 0)
                     .WithMessage("Face-state flips can only be set for Alter Resources runtime effects.");
+
+                effect.RuleForEach(value => value.SummonCardReadiness)
+                    .ChildRules(readinessSpec =>
+                    {
+                        readinessSpec.RuleFor(value => value.TargetRange)
+                            .Must(range => range is EffectTargetRange.Self or EffectTargetRange.Opponent or EffectTargetRange.Any)
+                            .WithMessage("Summon-card readiness target range must be Self, Opponent, or Any.");
+
+                        readinessSpec.RuleFor(value => value.Operation)
+                            .Must(operation => operation == SummonCardReadinessOperation.Ready)
+                            .WithMessage("Summon-card readiness operation must be Ready.");
+                    });
+
+                effect.RuleFor(value => value)
+                    .Must(value => value.RuntimeEffectType == RuntimeEffects.AlterResources || value.SummonCardReadiness.Count == 0)
+                    .WithMessage("Summon-card readiness can only be set for Alter Resources runtime effects.");
+
+                effect.RuleFor(value => value.SummonCardReadiness)
+                    .Must(readinessRows =>
+                    {
+                        var keys = new HashSet<string>(StringComparer.Ordinal);
+
+                        foreach (var readiness in readinessRows)
+                        {
+                            var key = $"{readiness.TargetRange}:{readiness.Operation}";
+                            if (!keys.Add(key))
+                            {
+                                return false;
+                            }
+                        }
+
+                        return true;
+                    })
+                    .WithMessage("Summon-card readiness cannot contain duplicate target-range/operation combinations.");
 
                 effect.RuleForEach(value => value.FaceStateLocks)
                     .ChildRules(lockSpec =>

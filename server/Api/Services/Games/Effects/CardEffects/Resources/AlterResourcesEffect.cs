@@ -31,12 +31,13 @@ public sealed class AlterResourcesEffect(
 
 		if (effectSpec.ChakraAdjustments.Count == 0
 			&& effectSpec.SummonCardFlips.Count == 0
+			&& effectSpec.SummonCardReadiness.Count == 0
 			&& effectSpec.FaceStateLocks.Count == 0)
 		{
 			return new CanExecuteResult
 			{
 				CanExecute = false,
-				FailedConditions = ["AlterResources requires at least one chakra adjustment, summon-card flip, or face-state lock."],
+				FailedConditions = ["AlterResources requires at least one chakra adjustment, summon-card flip, summon-card readiness, or face-state lock."],
 			};
 		}
 
@@ -137,6 +138,18 @@ public sealed class AlterResourcesEffect(
 			}
 		}
 
+		foreach (var readiness in effectSpec.SummonCardReadiness)
+		{
+			if (readiness.Operation != SummonCardReadinessOperation.Ready)
+			{
+				return new CanExecuteResult
+				{
+					CanExecute = false,
+					FailedConditions = ["AlterResources summon-card readiness operation is not supported."],
+				};
+			}
+		}
+
 		return baseResult;
 	}
 
@@ -157,11 +170,12 @@ public sealed class AlterResourcesEffect(
 
 		if (effectSpec.ChakraAdjustments.Count == 0
 			&& effectSpec.SummonCardFlips.Count == 0
+			&& effectSpec.SummonCardReadiness.Count == 0
 			&& effectSpec.FaceStateLocks.Count == 0)
 		{
 			return Error.Validation(
 				code: "Game.Effect.AlterResources.NoOperations",
-				description: "AlterResources requires at least one chakra adjustment, summon-card flip, or face-state lock.");
+				description: "AlterResources requires at least one chakra adjustment, summon-card flip, summon-card readiness, or face-state lock.");
 		}
 
 		var affectedPlayerIds = new HashSet<string>(StringComparer.Ordinal)
@@ -194,6 +208,22 @@ public sealed class AlterResourcesEffect(
 					return result.Errors;
 				}
 
+				affectedPlayerIds.Add(player.PlayerId);
+			}
+		}
+
+		foreach (var readiness in effectSpec.SummonCardReadiness)
+		{
+			if (readiness.Operation != SummonCardReadinessOperation.Ready)
+			{
+				return Error.Validation(
+					code: "Game.Effect.AlterResources.UnsupportedSummonCardReadinessOperation",
+					description: "AlterResources summon-card readiness operation is not supported.");
+			}
+
+			foreach (var player in EffectTargetRangePlayers.Resolve(context.Game.State, context.ActingPlayer.Id, readiness.TargetRange))
+			{
+				context.Game.State.SetSummonCardReady(player.PlayerId, true);
 				affectedPlayerIds.Add(player.PlayerId);
 			}
 		}

@@ -20,6 +20,8 @@ export const FACE_STATE_TARGET_CATEGORY_OPTIONS = [
 
 export const FACE_STATE_LOCK_OPERATION_OPTIONS = ['Cannot Turn Face Up'] as const
 
+export const SUMMON_CARD_READINESS_OPERATION_OPTIONS = ['Ready'] as const
+
 export const MOVE_CARD_OPERATION_OPTIONS = ['Move', 'Draw'] as const
 
 export const MOVE_CARD_ZONE_OPTIONS = [
@@ -70,6 +72,10 @@ export const FACE_STATE_TARGET_CATEGORY_LABEL_KEYS: Readonly<Record<string, stri
 
 export const FACE_STATE_LOCK_OPERATION_LABEL_KEYS: Readonly<Record<string, string>> = {
   'Cannot Turn Face Up': 'admin.options.faceStateLockOperation.cannotTurnFaceUp',
+}
+
+export const SUMMON_CARD_READINESS_OPERATION_LABEL_KEYS: Readonly<Record<string, string>> = {
+  'Ready': 'admin.options.summonCardReadinessOperation.ready',
 }
 
 export const MOVE_CARD_OPERATION_LABEL_KEYS: Readonly<Record<string, string>> = {

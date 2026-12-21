@@ -725,6 +725,9 @@ public sealed class CardMappingService : ICardMappingService
                     SummonCardFlips: effect.SummonCardFlips
                         .Select(ToSummonCardFlipResponse)
                         .ToList(),
+                    SummonCardReadiness: effect.SummonCardReadiness
+                        .Select(ToSummonCardReadinessResponse)
+                        .ToList(),
                     FaceStateLocks: effect.FaceStateLocks
                         .Select(ToFaceStateLockResponse)
                         .ToList(),
@@ -1149,6 +1152,13 @@ public sealed class CardMappingService : ICardMappingService
             TargetCategory: SplitPascalCase(spec.TargetCategory.ToString()),
             TargetRange: SplitPascalCase(spec.TargetRange.ToString()),
             FaceState: SplitPascalCase(spec.FaceState.ToString()));
+    }
+
+    private static CardCatalogSummonCardReadinessResponse ToSummonCardReadinessResponse(SummonCardReadinessSpec spec)
+    {
+        return new CardCatalogSummonCardReadinessResponse(
+            TargetRange: SplitPascalCase(spec.TargetRange.ToString()),
+            Operation: SplitPascalCase(spec.Operation.ToString()));
     }
 
     private static CardCatalogFaceStateLockResponse ToFaceStateLockResponse(FaceStateLockSpec spec)

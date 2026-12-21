@@ -1025,6 +1025,164 @@ public sealed class UpdateCardEffectsRequestValidatorWildcardTypeTests
     }
 
     [TestMethod]
+    public void Validate_AllowsSummonCardReadiness_ForAlterResources()
+    {
+        var validator = new UpdateCardEffectsRequestValidator();
+        var request = new UpdateCardEffectsRequest(
+            Conditions: null,
+            Effects:
+            [
+                new EffectSpec
+                {
+                    Id = "effect-ready-summon-card",
+                    RuntimeEffectType = RuntimeEffects.AlterResources,
+                    EffectType = EffectKind.Support,
+                    Timing = EffectTiming.SupportActivated,
+                    ContextRules = [],
+                    TargetRules = new EffectTargetRuleSet { Rules = [] },
+                    SummonCardReadiness =
+                    [
+                        new SummonCardReadinessSpec
+                        {
+                            TargetRange = EffectTargetRange.Self,
+                            Operation = SummonCardReadinessOperation.Ready,
+                        },
+                        new SummonCardReadinessSpec
+                        {
+                            TargetRange = EffectTargetRange.Opponent,
+                            Operation = SummonCardReadinessOperation.Ready,
+                        }
+                    ]
+                }
+            ],
+            Description: null,
+            SupportEffect: null,
+            CannotBeNormalSummoned: null);
+
+        var result = validator.Validate(request);
+
+        Assert.IsTrue(result.IsValid);
+    }
+
+    [TestMethod]
+    public void Validate_ReturnsError_WhenSummonCardReadinessIsUsedOutsideAlterResources()
+    {
+        var validator = new UpdateCardEffectsRequestValidator();
+        var request = new UpdateCardEffectsRequest(
+            Conditions: null,
+            Effects:
+            [
+                new EffectSpec
+                {
+                    Id = "effect-ready-summon-card-wrong-runtime",
+                    RuntimeEffectType = RuntimeEffects.DestroyCard,
+                    EffectType = EffectKind.Support,
+                    Timing = EffectTiming.SupportActivated,
+                    ContextRules = [],
+                    TargetRules = new EffectTargetRuleSet { Rules = [] },
+                    SummonCardReadiness =
+                    [
+                        new SummonCardReadinessSpec
+                        {
+                            TargetRange = EffectTargetRange.Self,
+                            Operation = SummonCardReadinessOperation.Ready,
+                        }
+                    ]
+                }
+            ],
+            Description: null,
+            SupportEffect: null,
+            CannotBeNormalSummoned: null);
+
+        var result = validator.Validate(request);
+
+        Assert.IsFalse(result.IsValid);
+        Assert.IsTrue(result.Errors.Any(error =>
+            error.ErrorMessage.Contains("Summon-card readiness can only be set for Alter Resources", StringComparison.Ordinal)));
+    }
+
+    [TestMethod]
+    public void Validate_ReturnsError_WhenSummonCardReadinessRowsRepeat()
+    {
+        var validator = new UpdateCardEffectsRequestValidator();
+        var request = new UpdateCardEffectsRequest(
+            Conditions: null,
+            Effects:
+            [
+                new EffectSpec
+                {
+                    Id = "effect-ready-summon-card-duplicate",
+                    RuntimeEffectType = RuntimeEffects.AlterResources,
+                    EffectType = EffectKind.Support,
+                    Timing = EffectTiming.SupportActivated,
+                    ContextRules = [],
+                    TargetRules = new EffectTargetRuleSet { Rules = [] },
+                    SummonCardReadiness =
+                    [
+                        new SummonCardReadinessSpec
+                        {
+                            TargetRange = EffectTargetRange.Self,
+                            Operation = SummonCardReadinessOperation.Ready,
+                        },
+                        new SummonCardReadinessSpec
+                        {
+                            TargetRange = EffectTargetRange.Self,
+                            Operation = SummonCardReadinessOperation.Ready,
+                        }
+                    ]
+                }
+            ],
+            Description: null,
+            SupportEffect: null,
+            CannotBeNormalSummoned: null);
+
+        var result = validator.Validate(request);
+
+        Assert.IsFalse(result.IsValid);
+        Assert.IsTrue(result.Errors.Any(error =>
+            error.ErrorMessage.Contains("duplicate target-range/operation", StringComparison.Ordinal)));
+    }
+
+    [TestMethod]
+    public void Validate_ReturnsError_WhenLockChakraRecoveryCarriesSummonCardReadiness()
+    {
+        var validator = new UpdateCardEffectsRequestValidator();
+        var request = new UpdateCardEffectsRequest(
+            Conditions: null,
+            Effects:
+            [
+                new EffectSpec
+                {
+                    Id = "effect-chakra-lock-with-readiness",
+                    RuntimeEffectType = RuntimeEffects.LockChakraRecovery,
+                    EffectType = EffectKind.Support,
+                    Timing = EffectTiming.SupportActivated,
+                    DurationMode = EffectDurationMode.UntilTheEndOfYourNextTurn,
+                    ExecutionTargetSource = EffectExecutionTargetSource.None,
+                    ContextRules = [],
+                    TargetRules = new EffectTargetRuleSet { Rules = [] },
+                    SummonCardReadiness =
+                    [
+                        new SummonCardReadinessSpec
+                        {
+                            TargetRange = EffectTargetRange.Self,
+                            Operation = SummonCardReadinessOperation.Ready,
+                        }
+                    ]
+                }
+            ],
+            Description: null,
+            SupportEffect: null,
+            CannotBeNormalSummoned: null);
+
+        var result = validator.Validate(request);
+
+        Assert.IsFalse(result.IsValid);
+        Assert.IsTrue(result.Errors.Any(error =>
+            error.ErrorMessage.Contains("carries no other effect payload", StringComparison.Ordinal)));
+    }
+
+    [TestMethod]
     public void Validate_AllowsLockChakraRecovery_WithNonInstantDuration()
     {
         var request = BuildLockChakraRecoveryRequest(

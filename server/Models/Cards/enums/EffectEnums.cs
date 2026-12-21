@@ -119,6 +119,12 @@ public enum FaceStateLockOperation
     CannotTurnFaceUp,
 }
 
+public enum SummonCardReadinessOperation
+{
+    /// <summary>Turns the target players' summon card ready, so they can normal summon again this turn.</summary>
+    Ready,
+}
+
 public enum EffectExecutionTargetSource
 {
     SelectedTargets,

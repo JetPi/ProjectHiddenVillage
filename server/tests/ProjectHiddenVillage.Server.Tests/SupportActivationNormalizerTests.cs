@@ -239,6 +239,27 @@ public sealed class SupportActivationNormalizerTests
         Assert.AreEqual(0, lockNode.TargetRules.Rules.Count);
     }
 
+    [TestMethod]
+    public void NormalizeForActivation_TreatsSelfScopedSummonCardReadinessNodeAsSelectionFree()
+    {
+        // "Stand your summon card back up" is player-scoped by its TargetRange, so a node ingested as Selected
+        // Targets with no target rules must not ask the planner for a pick that cannot exist.
+        var definition = BuildSummonCardReadinessDefinition();
+        var sourceInstance = new CardInstance
+        {
+            InstanceId = "support-1",
+            CardDefinitionId = definition.Id,
+            OwnerPlayerId = "p1",
+            ControllerPlayerId = "p1",
+        };
+
+        var normalized = SupportActivationNormalizer.NormalizeForActivation(BuildState(), definition, sourceInstance);
+
+        var readinessNode = normalized.Effects.Single(effect => effect.Id == "ready-summon-card");
+        Assert.AreEqual(EffectExecutionTargetSource.None, readinessNode.ExecutionTargetSource);
+        Assert.AreEqual(0, readinessNode.TargetRules.Rules.Count);
+    }
+
     /// <summary>
     /// N-016 shape: "[Support Activated] Negate that card. Then, you cannot turn your CHAKRA face-up." The
     /// lock node is deliberately authored the way the ingestion wrote it: <c>Selected Targets</c> with no
@@ -305,6 +326,50 @@ public sealed class SupportActivationNormalizerTests
                             },
                         ],
                     },
+                },
+            ],
+        };
+    }
+
+    /// <summary>
+    /// "[Support Activated] Ready your summon card." authored the way ingestion wrote the chakra lock: a
+    /// self-scoped Alter Resources node marked <c>Selected Targets</c> without any target rules.
+    /// </summary>
+    private static CharacterCard BuildSummonCardReadinessDefinition()
+    {
+        return new CharacterCard
+        {
+            Id = "summon-card-ready-support",
+            DisplayName = "Summon Card Ready Support",
+            Name = ["Summon Card Ready Support"],
+            Type = CardType.Character,
+            Color = CardColor.Blue,
+            Traits = [],
+            Description = string.Empty,
+            Damage = 1,
+            Power = 4,
+            Health = 5,
+            SupportName = "Second Wind",
+            SupportEffect = "[Support Activated] Ready your summon card.",
+            Effects =
+            [
+                new EffectSpec
+                {
+                    Id = "ready-summon-card",
+                    RuntimeEffectType = RuntimeEffects.AlterResources,
+                    EffectType = EffectKind.Support,
+                    Timing = EffectTiming.SupportActivated,
+                    TargetRange = EffectTargetRange.Self,
+                    ExecutionTargetSource = EffectExecutionTargetSource.SelectedTargets,
+                    SummonCardReadiness =
+                    [
+                        new SummonCardReadinessSpec
+                        {
+                            TargetRange = EffectTargetRange.Self,
+                            Operation = SummonCardReadinessOperation.Ready,
+                        }
+                    ],
+                    TargetRules = new EffectTargetRuleSet(),
                 },
             ],
         };
